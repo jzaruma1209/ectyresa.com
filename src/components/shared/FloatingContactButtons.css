@@ -46,6 +46,14 @@
   cursor: pointer;
 }
 
+/* La ventana de Chatwoot (position right) se corre a la izquierda de la columna
+   de botones (50px + gap 12px + margen 20px) para no taparlos. */
+@media (min-width: 667px) {
+  .woot-widget-holder.woot-elements--right {
+    right: 90px !important;
+  }
+}
+
 @media (max-width: 480px) {
   .floating-contact-buttons {
     right: 12px;

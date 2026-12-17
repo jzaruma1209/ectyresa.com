@@ -9,7 +9,7 @@ const CHATWOOT_WEBSITE_TOKEN = "G2efGsK4p5bx4H3BCVec3vky";
 
 /**
  * Carga el widget de chat de Chatwoot (SDK oficial) solo si hay websiteToken.
- * Se posiciona a la izquierda para no tapar los botones flotantes de contacto (derecha).
+ * La ventana se abre a la derecha, en la misma columna que los botones flotantes.
  */
 const ChatwootWidget = () => {
   useEffect(() => {
@@ -18,7 +18,7 @@ const ChatwootWidget = () => {
     if (document.getElementById("chatwoot-sdk")) return;
 
     window.chatwootSettings = {
-      position: "left",
+      position: "right",
       type: "standard",
       hideMessageBubble: true,
       launcherTitle: "Chatea con nosotros",
