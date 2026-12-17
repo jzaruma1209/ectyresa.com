@@ -3,6 +3,7 @@ import { Provider, useDispatch } from "react-redux";
 import store from "./store";
 import { logout } from "./store/slices/auth.slice";
 import CartInitializer from "./components/cart/CartInitializer";
+import ChatwootWidget from "./components/shared/ChatwootWidget";
 import AppRouter from "./router";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import "./App.css";
@@ -33,6 +34,7 @@ function App() {
       <TooltipProvider>
         <AuthInitializer />
         <CartInitializer />
+        <ChatwootWidget />
         <AppRouter />
       </TooltipProvider>
     </Provider>
