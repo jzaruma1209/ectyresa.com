@@ -20,6 +20,7 @@ const ChatwootWidget = () => {
     window.chatwootSettings = {
       position: "left",
       type: "standard",
+      hideMessageBubble: true,
       launcherTitle: "Chatea con nosotros",
     };
 

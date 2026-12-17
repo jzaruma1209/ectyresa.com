@@ -6,9 +6,31 @@ const FACEBOOK_URL = "https://www.facebook.com/share/1Eb6kGbPA3/?mibextid=wwXIfr
 // TikTok: aún no habilitado, se agrega la URL cuando el cliente confirme el usuario oficial.
 const TIKTOK_URL = null;
 
+// Abre o cierra el chat de Chatwoot; si el SDK aun no cargo, no hace nada.
+const openChatwoot = () => {
+  if (window.$chatwoot) window.$chatwoot.toggle();
+};
+
 const FloatingContactButtons = () => {
   return (
     <div className="floating-contact-buttons">
+      <button
+        type="button"
+        onClick={openChatwoot}
+        className="floating-contact-btn floating-contact-btn--chatbot"
+        aria-label="Chatea con nosotros"
+        title="Chat"
+      >
+        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <line x1="12" y1="2" x2="12" y2="5" />
+          <circle cx="12" cy="2" r="1" fill="currentColor" />
+          <rect x="4" y="5" width="16" height="14" rx="5" />
+          <circle cx="9" cy="11" r="1.6" fill="currentColor" />
+          <circle cx="15" cy="11" r="1.6" fill="currentColor" />
+          <path d="M9.5 15.5h5" />
+          <path d="M2 12v3M22 12v3" />
+        </svg>
+      </button>
       <a
         href={buildWhatsAppUrl(WHATSAPP_MESSAGE)}
         target="_blank"

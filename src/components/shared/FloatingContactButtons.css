@@ -38,6 +38,14 @@
   background-color: #000;
 }
 
+/* Boton del chatbot de Chatwoot: es un <button>, se resetean sus estilos nativos */
+.floating-contact-btn--chatbot {
+  background-color: #e60000;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
 @media (max-width: 480px) {
   .floating-contact-buttons {
     right: 12px;
