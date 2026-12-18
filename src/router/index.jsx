@@ -31,6 +31,9 @@ const OrderDetailPage    = lazy(() => import("../pages/shop/OrderDetailPage"));
 const AuthCallback       = lazy(() => import("../pages/shop/AuthCallback"));
 const BrandCatalogPage   = lazy(() => import("../pages/shop/BrandCatalogPage"));
 
+const PrivacyPage        = lazy(() => import("../pages/shop/PrivacyPage"));
+const TermsPage          = lazy(() => import("../pages/shop/TermsPage"));
+
 // ── Admin pages — lazy loaded (chunk separado) ──
 const AdminLayout = lazy(() => import("../components/admin/AdminLayout"));
 
@@ -131,6 +134,9 @@ export default function AppRouter() {
             path="/mis-pedidos/:id"
             element={<ProtectedRoute><OrderDetailPage /></ProtectedRoute>}
           />
+          <Route path="/privacidad" element={<PrivacyPage />} />
+          <Route path="/terminos" element={<TermsPage />} />
+          <Route path="/politicas" element={<Navigate to="/terminos" replace />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
 
