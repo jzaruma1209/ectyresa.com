@@ -24,6 +24,7 @@ import {
   Car,
   Boxes,
   Image as ImageIcon,
+  Bot,
 } from "lucide-react";
 
 export function AdminSidebar({ currentTab, onSelectTab, pendingOrdersCount = 0, ...props }) {
@@ -48,6 +49,7 @@ export function AdminSidebar({ currentTab, onSelectTab, pendingOrdersCount = 0, 
     { id: "orders", label: "Órdenes y Pedidos", icon: ShoppingCart, badge: pendingOrdersCount > 0 ? pendingOrdersCount : null },
     { id: "payments", label: "Liquidaciones", icon: CreditCard },
     { id: "users", label: "Clientes Registrados", icon: Users },
+    { id: "chatbot", label: "Chatbot", icon: Bot },
     { id: "settings", label: "Configuración", icon: Settings },
   ];
 
