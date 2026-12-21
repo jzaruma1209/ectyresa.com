@@ -22,3 +22,6 @@ No se han validado solicitudes reales, conexiones, esquema desplegado ni comport
 
 ## Restricciones
 Conservar los repositorios independientes. Consultar servicios reales antes de inventar endpoints. No guardar credenciales ni datos de clientes en esta memoria. No hay decisiones técnicas nuevas aprobadas en esta inicialización.
+
+## Agente de Ectyre (propuesta)
+Plano del agente con habilidades, flujos existentes y fases: ver `AGENTE_ECTYRE_PLANO.md`. Es propuesta, no decisión aprobada.
