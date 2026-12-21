@@ -8,11 +8,13 @@ import {
   Bell,
   FolderOpen,
   MessageSquare,
+  CalendarClock,
   RefreshCw,
   ChevronDown,
   ChevronRight,
 } from "lucide-react";
 import adminService from "@/services/admin.service";
+import { EstadosTab } from "./EstadosTab";
 
 // Submódulos del chatbot. Cada uno es una etapa del bot de WhatsApp / web.
 const SUBMODULES = [
@@ -39,6 +41,12 @@ const SUBMODULES = [
     label: "Base de conocimiento",
     icon: BookOpen,
     descripcion: "Información de los archivos de Drive que el bot usa para responder.",
+  },
+  {
+    id: "estados",
+    label: "Estados",
+    icon: CalendarClock,
+    descripcion: "Campañas de historias de Instagram y Facebook con fotos del Drive.",
   },
 ];
 
@@ -822,6 +830,7 @@ const PANELS = {
   creditos: CreditosPanel,
   aceite: AceitePanel,
   conocimiento: ConocimientoPanel,
+  estados: EstadosTab,
 };
 
 export function ChatbotTab() {
