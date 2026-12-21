@@ -21,6 +21,7 @@ import { SettingsTab } from "./tabs/SettingsTab";
 import { InventoryLevelsTab } from "./tabs/InventoryLevelsTab";
 import { MediaTab } from "./tabs/MediaTab";
 import { ChatbotTab } from "./tabs/ChatbotTab";
+import { EstadosTab } from "./tabs/EstadosTab";
 
 // Importación de Modales
 import { ProductModal } from "./modals/ProductModal";
@@ -55,6 +56,7 @@ const TAB_URL_MAP = {
   usuarios: "users",
   users: "users",
   clientes: "users",
+  estados: "estados",
   chatbot: "chatbot",
   bot: "chatbot",
   configuracion: "settings",
@@ -153,6 +155,7 @@ export default function AdminLayout() {
     orders: "Órdenes y Pedidos",
     payments: "Pagos y Liquidaciones",
     users: "Clientes y Cuentas",
+    estados: "Estados",
     chatbot: "Chatbot",
     settings: "Configuración",
   };
@@ -247,6 +250,7 @@ export default function AdminLayout() {
 
             {currentTab === "users" && <UsersTab />}
 
+            {currentTab === "estados" && <EstadosTab />}
             {currentTab === "chatbot" && <ChatbotTab />}
 
             {currentTab === "settings" && (

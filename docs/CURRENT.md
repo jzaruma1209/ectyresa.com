@@ -2,6 +2,11 @@
 
 _Última actualización: 2026-12-17 (America/Guayaquil) · por: Claude Code_
 
+## Estados (campañas de historias IG/FB) — 2026-12-21, sin publicar
+- Panel: sección "Estados" (`EstadosTab.jsx`, `estados.service.js`). Backend: `estados.router.js`, `estados.services.js`, 2 modelos y migración `20261221000001`.
+- n8n, creados e inactivos: `sW1t9YtbWqO17AEk` (fotos del Drive) y `lqaNyVgB78cPG8dz` (publica cada 5 min). Sin probar contra Drive ni Meta reales.
+- Para publicar: 1) `backend/apiectyre/scripts/sql-campanas-estados.sql` en Neon; 2) commit y push de ambos repos; 3) publicar los 2 flujos; 4) pasar la campaña de los lunes al panel y apagar `FGOEnQDaFd746x8A` para no duplicar.
+
 ## Tarea activa
 Definir el agente de Ectyre (modelo + habilidades) sobre los flujos de n8n que ya existen. Plano propuesto en `docs/AGENTE_ECTYRE_PLANO.md` (no es decisión aprobada). Siguiente paso concreto: T-06, conectar el MCP del catálogo al bot.
 

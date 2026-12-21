@@ -25,6 +25,7 @@ import {
   Boxes,
   Image as ImageIcon,
   Bot,
+  CalendarClock,
 } from "lucide-react";
 
 export function AdminSidebar({ currentTab, onSelectTab, pendingOrdersCount = 0, ...props }) {
@@ -49,6 +50,7 @@ export function AdminSidebar({ currentTab, onSelectTab, pendingOrdersCount = 0, 
     { id: "orders", label: "Órdenes y Pedidos", icon: ShoppingCart, badge: pendingOrdersCount > 0 ? pendingOrdersCount : null },
     { id: "payments", label: "Liquidaciones", icon: CreditCard },
     { id: "users", label: "Clientes Registrados", icon: Users },
+    { id: "estados", label: "Estados", icon: CalendarClock },
     { id: "chatbot", label: "Chatbot", icon: Bot },
     { id: "settings", label: "Configuración", icon: Settings },
   ];
