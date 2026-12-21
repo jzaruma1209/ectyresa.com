@@ -9,6 +9,8 @@ import {
   FolderOpen,
   MessageSquare,
   RefreshCw,
+  ChevronDown,
+  ChevronRight,
 } from "lucide-react";
 import adminService from "@/services/admin.service";
 
@@ -142,9 +144,206 @@ function Dato({ label, value, hint }) {
   );
 }
 
+// Qué pasa al cambiar el interruptor: se muestra antes de confirmar
+const CONFIRMACION_MODO = {
+  real: "Los avisos se enviarán a TODOS los clientes con cambio vigente.",
+  prueba: "Los avisos se enviarán únicamente al número de prueba.",
+  apagado: "No se enviará ningún aviso a los clientes.",
+};
+
+/** Fecha y hora legibles en horario de Ecuador. */
+function formatearFecha(iso) {
+  if (!iso) return "Nunca";
+  const fecha = new Date(iso);
+  if (Number.isNaN(fecha.getTime())) return iso;
+  return fecha.toLocaleString("es-EC", {
+    timeZone: "America/Guayaquil",
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+/**
+ * Interruptor de avisos (apagado / prueba / real) y tope diario.
+ * Cambiar el modo pide confirmación. El padre lo remonta (key) cuando llegan datos nuevos.
+ */
+function AjustesAceite({ data, onGuardado }) {
+  const [pendiente, setPendiente] = useState(null);
+  const [tope, setTope] = useState(String(data.tope_diario));
+  const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState("");
+
+  const modoActual = MODOS_AVISO[data.modo] ? data.modo : "apagado";
+  const topeNum = Number(tope);
+  const topeValido = Number.isInteger(topeNum) && topeNum >= 1 && topeNum <= 200;
+  const topeCambiado = topeValido && topeNum !== data.tope_diario;
+
+  // Envía el cambio al backend (que lo pasa a n8n) y avisa al padre
+  const guardar = async (modo, topeDiario, mensaje) => {
+    setGuardando(true);
+    setError("");
+    try {
+      await adminService.guardarAjustesAceite({ modo, tope_diario: topeDiario });
+      setPendiente(null);
+      onGuardado(mensaje);
+    } catch (err) {
+      setError(err.response?.data?.message || "No se pudo guardar el cambio.");
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  return (
+    <div className="space-y-3 rounded-lg border border-border px-4 py-3">
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="text-sm font-medium text-foreground">Avisos de aceite</span>
+        <div className="flex gap-2">
+          {Object.entries(MODOS_AVISO).map(([clave, modo]) => {
+            const sinNumero = clave === "prueba" && !data.numero_prueba_configurado;
+            const activo = clave === modoActual;
+            return (
+              <button
+                key={clave}
+                type="button"
+                disabled={guardando || sinNumero}
+                title={sinNumero ? "Falta configurar el número de prueba" : undefined}
+                onClick={() => !activo && setPendiente(clave)}
+                className={
+                  "rounded-md border px-3 py-1 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40 " +
+                  (activo
+                    ? modo.clase
+                    : "cursor-pointer border-border text-muted-foreground hover:bg-muted hover:text-foreground")
+                }
+              >
+                {modo.label}
+              </button>
+            );
+          })}
+        </div>
+        <span className="text-sm text-muted-foreground">{MODOS_AVISO[modoActual].texto}</span>
+      </div>
+
+      {pendiente && (
+        <div className="flex flex-wrap items-center gap-3 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2">
+          <span className="text-sm text-amber-200">
+            ¿Cambiar a <strong>{MODOS_AVISO[pendiente].label}</strong>? {CONFIRMACION_MODO[pendiente]}
+          </span>
+          <div className="ml-auto flex gap-2">
+            <button
+              type="button"
+              disabled={guardando}
+              onClick={() => setPendiente(null)}
+              className="cursor-pointer rounded-md border border-border px-3 py-1 text-xs text-muted-foreground hover:bg-muted disabled:opacity-50"
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              disabled={guardando}
+              onClick={() =>
+                guardar(pendiente, data.tope_diario, `Interruptor cambiado a ${MODOS_AVISO[pendiente].label}.`)
+              }
+              className="cursor-pointer rounded-md bg-amber-500 px-3 py-1 font-display text-xs font-semibold text-black hover:bg-amber-400 disabled:cursor-wait disabled:opacity-60"
+            >
+              {guardando ? "Guardando…" : "Confirmar"}
+            </button>
+          </div>
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center gap-3">
+        <label htmlFor="tope-diario-aceite" className="text-sm text-muted-foreground">
+          Tope diario de avisos
+        </label>
+        <input
+          id="tope-diario-aceite"
+          type="number"
+          min={1}
+          max={200}
+          value={tope}
+          disabled={guardando}
+          onChange={(e) => setTope(e.target.value)}
+          className="w-24 rounded-md border border-border bg-transparent px-2 py-1 text-sm text-foreground"
+        />
+        <button
+          type="button"
+          disabled={guardando || !topeCambiado}
+          onClick={() => guardar(modoActual, topeNum, `Tope diario cambiado a ${topeNum}.`)}
+          className="cursor-pointer rounded-md border border-border px-3 py-1 text-xs text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          Guardar tope
+        </button>
+        {!topeValido && <span className="text-xs text-rose-400">Debe ser un entero entre 1 y 200.</span>}
+      </div>
+
+      {error && <p className="text-sm text-rose-400">{error}</p>}
+    </div>
+  );
+}
+
+/** Fila de un cliente con su último aviso; se expande para ver el historial corto. */
+function ClienteFila({ cliente }) {
+  const [abierto, setAbierto] = useState(false);
+  const Chevron = abierto ? ChevronDown : ChevronRight;
+  return (
+    <tbody className="border-t border-border">
+      <tr>
+        <td className="px-3 py-2">
+          <button
+            type="button"
+            onClick={() => setAbierto((v) => !v)}
+            aria-expanded={abierto}
+            aria-label="Ver historial del cliente"
+            className="cursor-pointer text-muted-foreground hover:text-foreground"
+          >
+            <Chevron className="size-4" />
+          </button>
+        </td>
+        <td className="px-3 py-2">{cliente.whatsapp}</td>
+        <td className={"px-3 py-2 " + (cliente.estado === "ACTIVO" ? "text-emerald-400" : "text-muted-foreground")}>
+          {cliente.estado}
+        </td>
+        <td className="px-3 py-2">{cliente.cambios_vigentes}</td>
+        <td className="px-3 py-2">
+          {formatearFecha(cliente.ultimo_aviso)}
+          {cliente.ultimo_tipo && (
+            <span className={"ml-2 text-xs " + (ESTADO_AVISO[cliente.ultimo_estado] || "text-muted-foreground")}>
+              {cliente.ultimo_tipo} · {cliente.ultimo_estado}
+            </span>
+          )}
+        </td>
+        <td className="px-3 py-2">{cliente.avisos_total}</td>
+      </tr>
+      {abierto && (
+        <tr>
+          <td />
+          <td colSpan={5} className="px-3 pb-3 text-xs text-muted-foreground">
+            {cliente.historial?.length ? (
+              <ul className="space-y-1">
+                {cliente.historial.map((h, i) => (
+                  <li key={`${h.tipo}-${h.fecha}-${i}`}>
+                    {h.fecha} · {h.tipo} ·{" "}
+                    <span className={ESTADO_AVISO[h.estado] || ""}>{h.estado}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              "Este cliente aún no recibe avisos."
+            )}
+          </td>
+        </tr>
+      )}
+    </tbody>
+  );
+}
+
 function AceitePanel() {
   const [estado, setEstado] = useState({ cargando: true, error: "", data: null });
   const [recarga, setRecarga] = useState(0);
+  const [exito, setExito] = useState("");
 
   // Pide el resumen al backend, que lo lee de n8n (solo lectura)
   useEffect(() => {
@@ -174,7 +373,11 @@ function AceitePanel() {
   };
 
   const { cargando, error, data } = estado;
-  const modo = MODOS_AVISO[data?.modo] || MODOS_AVISO.apagado;
+  // Tras guardar un ajuste se muestra el mensaje y se vuelve a pedir el resumen
+  const alGuardar = (mensaje) => {
+    setExito(mensaje);
+    recargar();
+  };
   const clientesActivos = data?.clientes?.porEstado?.ACTIVO ?? 0;
   const cambiosVigentes = data?.cambios?.porEstado?.VIGENTE ?? 0;
   const sinRespuesta = data?.cambios?.porEstado?.SIN_RESPUESTA ?? 0;
@@ -183,7 +386,7 @@ function AceitePanel() {
     <div className="space-y-4">
       <Section
         title="Seguimiento de aceite"
-        subtitle="Recordatorios de cambio de aceite: estado del interruptor, clientes y avisos enviados. Solo lectura."
+        subtitle="Recordatorios de cambio de aceite: interruptor, tope diario, clientes y avisos enviados."
       >
         <div className="flex justify-end">
           <button
@@ -209,15 +412,17 @@ function AceitePanel() {
 
         {data && (
           <>
-            <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border px-4 py-3">
-              <span className={"rounded-md border px-2 py-0.5 text-xs font-semibold " + modo.clase}>
-                Avisos: {modo.label}
-              </span>
-              <span className="text-sm text-foreground">{modo.texto}</span>
-              <span className="ml-auto text-xs text-muted-foreground">
-                Tope diario: {data.tope_diario}
-              </span>
-            </div>
+            {exito && (
+              <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-sm text-emerald-300">
+                {exito}
+              </div>
+            )}
+
+            <AjustesAceite
+              key={`${data.modo}-${data.tope_diario}`}
+              data={data}
+              onGuardado={alGuardar}
+            />
 
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <Dato label="Clientes activos" value={clientesActivos} hint={`${data.clientes?.total ?? 0} en total`} />
@@ -232,6 +437,39 @@ function AceitePanel() {
           </>
         )}
       </Section>
+
+      {data && (
+        <Section
+          title="Clientes"
+          subtitle="Último aviso enviado a cada cliente. Haz clic en la flecha para ver su historial. Teléfonos enmascarados."
+        >
+          {data.clientes_detalle?.length ? (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm text-foreground">
+                <thead className="text-xs uppercase tracking-wider text-muted-foreground">
+                  <tr>
+                    <th className="w-8 px-3 py-2" />
+                    <th className="px-3 py-2">WhatsApp</th>
+                    <th className="px-3 py-2">Estado</th>
+                    <th className="px-3 py-2">Cambios vigentes</th>
+                    <th className="px-3 py-2">Último aviso</th>
+                    <th className="px-3 py-2">Avisos</th>
+                  </tr>
+                </thead>
+                {data.clientes_detalle.map((c, i) => (
+                  <ClienteFila key={`${c.whatsapp}-${i}`} cliente={c} />
+                ))}
+              </table>
+            </div>
+          ) : (
+            <EmptyState
+              icon={Droplets}
+              title="Sin clientes registrados"
+              text="Cuando se agreguen clientes al seguimiento de aceite aparecerán aquí."
+            />
+          )}
+        </Section>
+      )}
 
       {data && (
         <Section title="Avisos recientes" subtitle="Últimos 15 registros. Los teléfonos se muestran enmascarados.">

@@ -24,6 +24,12 @@ const adminService = {
     return response.data;
   },
 
+  // Cambia el interruptor (apagado | prueba | real) y el tope diario de avisos de aceite
+  guardarAjustesAceite: async ({ modo, tope_diario }) => {
+    const response = await api.put('/admin/chatbot/aceite/ajustes', { modo, tope_diario });
+    return response.data;
+  },
+
   // ──────────────────────────────────────────
   // PEDIDOS
   // ──────────────────────────────────────────
