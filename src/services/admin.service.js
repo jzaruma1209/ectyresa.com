@@ -17,6 +17,14 @@ const adminService = {
   },
 
   // ──────────────────────────────────────────
+  // CHATBOT (solo lectura, vía n8n)
+  // ──────────────────────────────────────────
+  getChatbotAceite: async () => {
+    const response = await api.get('/admin/chatbot/aceite');
+    return response.data;
+  },
+
+  // ──────────────────────────────────────────
   // PEDIDOS
   // ──────────────────────────────────────────
   getPedidos: async (params = {}) => {

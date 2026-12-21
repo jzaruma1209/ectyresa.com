@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Bot,
   Sparkles,
@@ -8,7 +8,9 @@ import {
   Bell,
   FolderOpen,
   MessageSquare,
+  RefreshCw,
 } from "lucide-react";
+import adminService from "@/services/admin.service";
 
 // Submódulos del chatbot. Cada uno es una etapa del bot de WhatsApp / web.
 const SUBMODULES = [
@@ -104,18 +106,173 @@ function CreditosPanel() {
   );
 }
 
-function AceitePanel() {
+// Modos del interruptor de avisos de aceite (tabla ajustes_avisos_aceite en n8n)
+const MODOS_AVISO = {
+  apagado: {
+    label: "Apagado",
+    clase: "bg-rose-500/15 text-rose-400 border-rose-500/30",
+    texto: "Solo simula: no se envía ningún mensaje a clientes.",
+  },
+  prueba: {
+    label: "Prueba",
+    clase: "bg-amber-500/15 text-amber-400 border-amber-500/30",
+    texto: "Los avisos se envían únicamente al número de prueba.",
+  },
+  real: {
+    label: "Real",
+    clase: "bg-emerald-500/15 text-emerald-400 border-emerald-500/30",
+    texto: "Los avisos se envían a todos los clientes con cambio vigente.",
+  },
+};
+
+const ESTADO_AVISO = {
+  enviado: "text-emerald-400",
+  fallo: "text-rose-400",
+  otro: "text-amber-400",
+};
+
+/** Dato numérico con etiqueta. */
+function Dato({ label, value, hint }) {
   return (
-    <Section
-      title="Seguimiento de aceite"
-      subtitle="Recordatorios de cambio de aceite: plazo, mensaje y notificaciones enviadas."
-    >
-      <EmptyState
-        icon={Droplets}
-        title="Sin seguimientos registrados"
-        text="Aquí se configurará cada cuánto se avisa al cliente y se verá el historial de notificaciones enviadas."
-      />
-    </Section>
+    <div className="rounded-lg border border-border px-4 py-3">
+      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className="font-display text-2xl font-semibold text-foreground">{value}</p>
+      {hint && <p className="text-[11px] text-muted-foreground">{hint}</p>}
+    </div>
+  );
+}
+
+function AceitePanel() {
+  const [estado, setEstado] = useState({ cargando: true, error: "", data: null });
+  const [recarga, setRecarga] = useState(0);
+
+  // Pide el resumen al backend, que lo lee de n8n (solo lectura)
+  useEffect(() => {
+    let activo = true;
+    adminService
+      .getChatbotAceite()
+      .then((res) => {
+        if (activo) setEstado({ cargando: false, error: "", data: res?.data ?? res });
+      })
+      .catch((err) => {
+        if (activo) {
+          setEstado({
+            cargando: false,
+            error: err.response?.data?.message || "No se pudo cargar el resumen.",
+            data: null,
+          });
+        }
+      });
+    return () => {
+      activo = false;
+    };
+  }, [recarga]);
+
+  const recargar = () => {
+    setEstado((prev) => ({ ...prev, cargando: true }));
+    setRecarga((n) => n + 1);
+  };
+
+  const { cargando, error, data } = estado;
+  const modo = MODOS_AVISO[data?.modo] || MODOS_AVISO.apagado;
+  const clientesActivos = data?.clientes?.porEstado?.ACTIVO ?? 0;
+  const cambiosVigentes = data?.cambios?.porEstado?.VIGENTE ?? 0;
+  const sinRespuesta = data?.cambios?.porEstado?.SIN_RESPUESTA ?? 0;
+
+  return (
+    <div className="space-y-4">
+      <Section
+        title="Seguimiento de aceite"
+        subtitle="Recordatorios de cambio de aceite: estado del interruptor, clientes y avisos enviados. Solo lectura."
+      >
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={recargar}
+            disabled={cargando}
+            className="flex cursor-pointer items-center gap-2 rounded-md border border-border px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-wait disabled:opacity-60"
+          >
+            <RefreshCw className={"size-3.5 " + (cargando ? "animate-spin" : "")} />
+            Actualizar
+          </button>
+        </div>
+
+        {cargando && !data && (
+          <p className="py-8 text-center text-sm text-muted-foreground">Cargando resumen…</p>
+        )}
+
+        {error && (
+          <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-300">
+            {error}
+          </div>
+        )}
+
+        {data && (
+          <>
+            <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border px-4 py-3">
+              <span className={"rounded-md border px-2 py-0.5 text-xs font-semibold " + modo.clase}>
+                Avisos: {modo.label}
+              </span>
+              <span className="text-sm text-foreground">{modo.texto}</span>
+              <span className="ml-auto text-xs text-muted-foreground">
+                Tope diario: {data.tope_diario}
+              </span>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <Dato label="Clientes activos" value={clientesActivos} hint={`${data.clientes?.total ?? 0} en total`} />
+              <Dato label="Cambios vigentes" value={cambiosVigentes} hint={`${sinRespuesta} sin respuesta`} />
+              <Dato label="Avisos enviados hoy" value={data.avisos?.enviadosHoy ?? 0} />
+              <Dato
+                label="Enviados este mes"
+                value={data.avisos?.enviadosMes ?? 0}
+                hint={`${data.avisos?.noEnviadosMes ?? 0} no enviados`}
+              />
+            </div>
+          </>
+        )}
+      </Section>
+
+      {data && (
+        <Section title="Avisos recientes" subtitle="Últimos 15 registros. Los teléfonos se muestran enmascarados.">
+          {data.recientes?.length ? (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm text-foreground">
+                <thead className="border-b border-border text-xs uppercase tracking-wider text-muted-foreground">
+                  <tr>
+                    <th className="px-3 py-2">Tipo</th>
+                    <th className="px-3 py-2">Fecha</th>
+                    <th className="px-3 py-2">Cambio</th>
+                    <th className="px-3 py-2">WhatsApp</th>
+                    <th className="px-3 py-2">Resultado</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {data.recientes.map((a, i) => (
+                    <tr key={`${a.cambio_id}-${a.fecha}-${i}`}>
+                      <td className="px-3 py-2">{a.tipo}</td>
+                      <td className="px-3 py-2">{a.fecha}</td>
+                      <td className="px-3 py-2">#{a.cambio_id}</td>
+                      <td className="px-3 py-2">{a.whatsapp}</td>
+                      <td className={"px-3 py-2 " + (ESTADO_AVISO[a.estado] || "")}>
+                        {a.estado}
+                        {a.detalle ? ` · ${a.detalle}` : ""}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <EmptyState
+              icon={Droplets}
+              title="Sin avisos registrados"
+              text="Cuando el interruptor esté en prueba o real, aquí aparecerá el historial de avisos enviados."
+            />
+          )}
+        </Section>
+      )}
+    </div>
   );
 }
 
