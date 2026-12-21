@@ -284,10 +284,248 @@ function AjustesAceite({ data, onGuardado }) {
   );
 }
 
-/** Fila de un cliente con su último aviso; se expande para ver el historial corto. */
-function ClienteFila({ cliente }) {
+/** Hook de acciones de gestión: controla "ocupado" y el error, y avisa al padre al terminar. */
+function useAccionAceite(onHecho) {
+  const [ocupado, setOcupado] = useState(false);
+  const [error, setError] = useState("");
+  const ejecutar = async (fn, mensaje) => {
+    setOcupado(true);
+    setError("");
+    try {
+      const res = await fn();
+      onHecho(typeof mensaje === "function" ? mensaje(res?.data ?? res) : mensaje);
+      return true;
+    } catch (err) {
+      setError(err.response?.data?.message || "No se pudo completar la acción.");
+      return false;
+    } finally {
+      setOcupado(false);
+    }
+  };
+  return { ocupado, error, ejecutar };
+}
+
+const CLASE_INPUT =
+  "w-full rounded-md border border-border bg-transparent px-2 py-1 text-sm text-foreground disabled:opacity-50";
+const CLASE_BOTON =
+  "cursor-pointer rounded-md border border-border px-3 py-1 text-xs text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40";
+const CLASE_BOTON_PRIMARIO =
+  "cursor-pointer rounded-md bg-primary px-3 py-1 font-display text-xs font-semibold text-primary-foreground hover:opacity-90 disabled:cursor-wait disabled:opacity-50";
+
+function Campo({ id, label, children }) {
+  return (
+    <div className="space-y-1">
+      <label htmlFor={id} className="text-xs text-muted-foreground">
+        {label}
+      </label>
+      {children}
+    </div>
+  );
+}
+
+/** Formulario para registrar un cliente nuevo en el seguimiento de aceite. */
+function AgregarCliente({ onHecho }) {
   const [abierto, setAbierto] = useState(false);
+  const [form, setForm] = useState({ nombre: "", whatsapp: "", correo: "" });
+  const { ocupado, error, ejecutar } = useAccionAceite(onHecho);
+  const cambiar = (campo) => (e) => setForm((f) => ({ ...f, [campo]: e.target.value }));
+
+  const enviar = async (e) => {
+    e.preventDefault();
+    const ok = await ejecutar(() => adminService.agregarClienteAceite(form), "Cliente agregado.");
+    if (ok) {
+      setForm({ nombre: "", whatsapp: "", correo: "" });
+      setAbierto(false);
+    }
+  };
+
+  if (!abierto) {
+    return (
+      <button type="button" onClick={() => setAbierto(true)} className={CLASE_BOTON_PRIMARIO}>
+        + Agregar cliente
+      </button>
+    );
+  }
+  return (
+    <form onSubmit={enviar} className="space-y-3 rounded-lg border border-border px-4 py-3">
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Campo id="nuevo-nombre" label="Nombre">
+          <input id="nuevo-nombre" required minLength={2} maxLength={80} value={form.nombre} onChange={cambiar("nombre")} disabled={ocupado} className={CLASE_INPUT} />
+        </Campo>
+        <Campo id="nuevo-whatsapp" label="WhatsApp (con código de país, ej. 593999999999)">
+          <input id="nuevo-whatsapp" required inputMode="tel" value={form.whatsapp} onChange={cambiar("whatsapp")} disabled={ocupado} className={CLASE_INPUT} />
+        </Campo>
+        <Campo id="nuevo-correo" label="Correo (opcional)">
+          <input id="nuevo-correo" type="email" maxLength={120} value={form.correo} onChange={cambiar("correo")} disabled={ocupado} className={CLASE_INPUT} />
+        </Campo>
+      </div>
+      {error && <p className="text-sm text-rose-400">{error}</p>}
+      <div className="flex gap-2">
+        <button type="submit" disabled={ocupado} className={CLASE_BOTON_PRIMARIO}>
+          {ocupado ? "Guardando…" : "Guardar cliente"}
+        </button>
+        <button type="button" disabled={ocupado} onClick={() => setAbierto(false)} className={CLASE_BOTON}>
+          Cancelar
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/** Formulario para registrar un cambio de aceite a un cliente activo. */
+function AgregarCambio({ cliente, onHecho }) {
+  const vacio = { fecha_cambio: "", km_cambio: "", km_proximo: "", dia_aviso: "", placa: "" };
+  const [form, setForm] = useState(vacio);
+  const { ocupado, error, ejecutar } = useAccionAceite(onHecho);
+  const cambiar = (campo) => (e) => setForm((f) => ({ ...f, [campo]: e.target.value }));
+  const hoy = new Date().toISOString().slice(0, 10);
+
+  const enviar = async (e) => {
+    e.preventDefault();
+    const ok = await ejecutar(
+      () => adminService.agregarCambioAceite({ whatsapp: cliente.whatsapp, ...form }),
+      (r) => `Cambio agregado. Primer aviso: ${r?.primer_aviso || "por definir"}.`
+    );
+    if (ok) setForm(vacio);
+  };
+
+  return (
+    <form onSubmit={enviar} className="space-y-2 rounded-md border border-border px-3 py-3">
+      <p className="text-xs font-semibold text-foreground">Agregar cambio de aceite</p>
+      {cliente.cambios_vigentes > 0 && (
+        <p className="text-[11px] text-amber-400">
+          Este cliente ya tiene {cliente.cambios_vigentes} cambio(s) vigente(s): cierra los anteriores si ya no aplican, o recibirá un aviso por cada uno.
+        </p>
+      )}
+      <div className="grid gap-2 sm:grid-cols-5">
+        <Campo id={`fc-${cliente.whatsapp}`} label="Fecha del cambio">
+          <input id={`fc-${cliente.whatsapp}`} type="date" required max={hoy} value={form.fecha_cambio} onChange={cambiar("fecha_cambio")} disabled={ocupado} className={CLASE_INPUT} />
+        </Campo>
+        <Campo id={`km-${cliente.whatsapp}`} label="Km del cambio">
+          <input id={`km-${cliente.whatsapp}`} type="number" required min={1} max={999999} value={form.km_cambio} onChange={cambiar("km_cambio")} disabled={ocupado} className={CLASE_INPUT} />
+        </Campo>
+        <Campo id={`kp-${cliente.whatsapp}`} label="Km próximo (opcional)">
+          <input id={`kp-${cliente.whatsapp}`} type="number" min={1} max={999999} placeholder="+5000" value={form.km_proximo} onChange={cambiar("km_proximo")} disabled={ocupado} className={CLASE_INPUT} />
+        </Campo>
+        <Campo id={`da-${cliente.whatsapp}`} label="Día de aviso (opcional)">
+          <input id={`da-${cliente.whatsapp}`} type="number" min={1} max={31} value={form.dia_aviso} onChange={cambiar("dia_aviso")} disabled={ocupado} className={CLASE_INPUT} />
+        </Campo>
+        <Campo id={`pl-${cliente.whatsapp}`} label="Placa (opcional)">
+          <input id={`pl-${cliente.whatsapp}`} maxLength={10} value={form.placa} onChange={cambiar("placa")} disabled={ocupado} className={CLASE_INPUT} />
+        </Campo>
+      </div>
+      {error && <p className="text-sm text-rose-400">{error}</p>}
+      <button type="submit" disabled={ocupado} className={CLASE_BOTON_PRIMARIO}>
+        {ocupado ? "Guardando…" : "Guardar cambio"}
+      </button>
+    </form>
+  );
+}
+
+/** Edición de nombre y correo de un cliente. */
+function EditarCliente({ cliente, onHecho }) {
+  const [form, setForm] = useState({ nombre: cliente.nombre || "", correo: cliente.correo || "" });
+  const { ocupado, error, ejecutar } = useAccionAceite(onHecho);
+  const cambiado = form.nombre !== (cliente.nombre || "") || form.correo !== (cliente.correo || "");
+  const cambiar = (campo) => (e) => setForm((f) => ({ ...f, [campo]: e.target.value }));
+
+  const enviar = (e) => {
+    e.preventDefault();
+    ejecutar(() => adminService.editarClienteAceite({ whatsapp: cliente.whatsapp, ...form }), "Cliente actualizado.");
+  };
+
+  return (
+    <form onSubmit={enviar} className="space-y-2 rounded-md border border-border px-3 py-3">
+      <p className="text-xs font-semibold text-foreground">Datos del cliente</p>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <Campo id={`en-${cliente.whatsapp}`} label="Nombre">
+          <input id={`en-${cliente.whatsapp}`} required minLength={2} maxLength={80} value={form.nombre} onChange={cambiar("nombre")} disabled={ocupado} className={CLASE_INPUT} />
+        </Campo>
+        <Campo id={`ec-${cliente.whatsapp}`} label="Correo">
+          <input id={`ec-${cliente.whatsapp}`} type="email" maxLength={120} value={form.correo} onChange={cambiar("correo")} disabled={ocupado} className={CLASE_INPUT} />
+        </Campo>
+      </div>
+      {error && <p className="text-sm text-rose-400">{error}</p>}
+      <button type="submit" disabled={ocupado || !cambiado} className={CLASE_BOTON}>
+        {ocupado ? "Guardando…" : "Guardar datos"}
+      </button>
+    </form>
+  );
+}
+
+/** Lista de cambios de un cliente con "Cerrar" / "Reactivar" (confirmación en línea). */
+function CambiosCliente({ cliente, onHecho }) {
+  const [pendiente, setPendiente] = useState(null);
+  const { ocupado, error, ejecutar } = useAccionAceite(onHecho);
+
+  const confirmar = async (cambio, estado) => {
+    const ok = await ejecutar(
+      () => adminService.estadoCambioAceite({ id: cambio.id, estado }),
+      estado === "CERRADO" ? "Cambio cerrado: ya no recibirá avisos." : "Cambio reactivado."
+    );
+    if (ok) setPendiente(null);
+  };
+
+  if (!cliente.cambios?.length) {
+    return <p className="text-xs text-muted-foreground">Este cliente aún no tiene cambios de aceite registrados.</p>;
+  }
+  return (
+    <div className="space-y-2">
+      <p className="text-xs font-semibold text-foreground">Cambios de aceite</p>
+      <ul className="space-y-1">
+        {cliente.cambios.map((c) => {
+          const vigente = c.estado === "VIGENTE";
+          const accion = vigente ? "CERRADO" : "VIGENTE";
+          return (
+            <li key={c.id} className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="text-foreground">
+                #{c.id} · {c.fecha_cambio} · {c.km_cambio} km → {c.km_proximo || "—"} km
+                {c.placa ? ` · ${c.placa}` : ""} · día {c.dia_aviso} · {c.avisos_enviados} aviso(s)
+              </span>
+              <span className={vigente ? "text-emerald-400" : "text-muted-foreground"}>{c.estado}</span>
+              {pendiente === c.id ? (
+                <span className="flex items-center gap-2">
+                  <span className="text-amber-300">
+                    {vigente ? "¿Cerrar? Dejará de recibir avisos." : "¿Reactivar? Volverá a recibir avisos."}
+                  </span>
+                  <button type="button" disabled={ocupado} onClick={() => confirmar(c, accion)} className={CLASE_BOTON_PRIMARIO}>
+                    Confirmar
+                  </button>
+                  <button type="button" disabled={ocupado} onClick={() => setPendiente(null)} className={CLASE_BOTON}>
+                    Cancelar
+                  </button>
+                </span>
+              ) : (
+                <button type="button" disabled={ocupado} onClick={() => setPendiente(c.id)} className={CLASE_BOTON}>
+                  {vigente ? "Cerrar" : "Reactivar"}
+                </button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {error && <p className="text-sm text-rose-400">{error}</p>}
+    </div>
+  );
+}
+
+/** Fila de un cliente; se expande para ver historial, editar, dar de baja y gestionar cambios. */
+function ClienteFila({ cliente, onHecho }) {
+  const [abierto, setAbierto] = useState(false);
+  const [confirmaEstado, setConfirmaEstado] = useState(false);
+  const { ocupado, error, ejecutar } = useAccionAceite(onHecho);
   const Chevron = abierto ? ChevronDown : ChevronRight;
+  const activo = cliente.estado === "ACTIVO";
+
+  const cambiarEstado = async () => {
+    const nuevo = activo ? "DADO_DE_BAJA" : "ACTIVO";
+    const ok = await ejecutar(
+      () => adminService.estadoClienteAceite({ whatsapp: cliente.whatsapp, estado: nuevo }),
+      activo ? "Cliente dado de baja: no recibirá más avisos." : "Cliente reactivado."
+    );
+    if (ok) setConfirmaEstado(false);
+  };
+
   return (
     <tbody className="border-t border-border">
       <tr>
@@ -296,17 +534,31 @@ function ClienteFila({ cliente }) {
             type="button"
             onClick={() => setAbierto((v) => !v)}
             aria-expanded={abierto}
-            aria-label="Ver historial del cliente"
+            aria-label="Ver detalle del cliente"
             className="cursor-pointer text-muted-foreground hover:text-foreground"
           >
             <Chevron className="size-4" />
           </button>
         </td>
-        <td className="px-3 py-2">{cliente.whatsapp}</td>
-        <td className={"px-3 py-2 " + (cliente.estado === "ACTIVO" ? "text-emerald-400" : "text-muted-foreground")}>
-          {cliente.estado}
+        <td className="px-3 py-2">
+          <span className="block text-foreground">{cliente.nombre || "Sin nombre"}</span>
+          <span className="block text-xs text-muted-foreground">{cliente.whatsapp}</span>
         </td>
+        <td className={"px-3 py-2 " + (activo ? "text-emerald-400" : "text-muted-foreground")}>{cliente.estado}</td>
         <td className="px-3 py-2">{cliente.cambios_vigentes}</td>
+        <td className="px-3 py-2 text-xs">
+          {cliente.proximo_aviso ? (
+            <>
+              {cliente.proximo_aviso.fecha}
+              {cliente.proximo_aviso.ahora && <span className="ml-1 text-amber-400">(en la próxima ronda)</span>}
+              {cliente.proximo_aviso.nota && (
+                <span className="block text-muted-foreground">{cliente.proximo_aviso.nota}</span>
+              )}
+            </>
+          ) : (
+            <span className="text-muted-foreground">—</span>
+          )}
+        </td>
         <td className="px-3 py-2">
           {formatearFecha(cliente.ultimo_aviso)}
           {cliente.ultimo_tipo && (
@@ -320,19 +572,53 @@ function ClienteFila({ cliente }) {
       {abierto && (
         <tr>
           <td />
-          <td colSpan={5} className="px-3 pb-3 text-xs text-muted-foreground">
-            {cliente.historial?.length ? (
-              <ul className="space-y-1">
-                {cliente.historial.map((h, i) => (
-                  <li key={`${h.tipo}-${h.fecha}-${i}`}>
-                    {h.fecha} · {h.tipo} ·{" "}
-                    <span className={ESTADO_AVISO[h.estado] || ""}>{h.estado}</span>
-                  </li>
-                ))}
-              </ul>
+          <td colSpan={6} className="space-y-3 px-3 pb-4 text-xs text-muted-foreground">
+            <EditarCliente key={`${cliente.nombre}-${cliente.correo}`} cliente={cliente} onHecho={onHecho} />
+
+            <div className="flex flex-wrap items-center gap-2">
+              {confirmaEstado ? (
+                <>
+                  <span className="text-amber-300">
+                    {activo
+                      ? "¿Dar de baja? No recibirá más avisos (sus datos se conservan)."
+                      : "¿Reactivar al cliente? Volverá a recibir avisos de sus cambios vigentes."}
+                  </span>
+                  <button type="button" disabled={ocupado} onClick={cambiarEstado} className={CLASE_BOTON_PRIMARIO}>
+                    {ocupado ? "Guardando…" : "Confirmar"}
+                  </button>
+                  <button type="button" disabled={ocupado} onClick={() => setConfirmaEstado(false)} className={CLASE_BOTON}>
+                    Cancelar
+                  </button>
+                </>
+              ) : (
+                <button type="button" onClick={() => setConfirmaEstado(true)} className={CLASE_BOTON}>
+                  {activo ? "Dar de baja" : "Reactivar cliente"}
+                </button>
+              )}
+            </div>
+            {error && <p className="text-sm text-rose-400">{error}</p>}
+
+            <CambiosCliente cliente={cliente} onHecho={onHecho} />
+            {activo ? (
+              <AgregarCambio cliente={cliente} onHecho={onHecho} />
             ) : (
-              "Este cliente aún no recibe avisos."
+              <p>Reactiva al cliente para poder agregarle cambios de aceite.</p>
             )}
+
+            <div>
+              <p className="mb-1 text-xs font-semibold text-foreground">Historial de avisos</p>
+              {cliente.historial?.length ? (
+                <ul className="space-y-1">
+                  {cliente.historial.map((h, i) => (
+                    <li key={`${h.tipo}-${h.fecha}-${i}`}>
+                      {h.fecha} · {h.tipo} · <span className={ESTADO_AVISO[h.estado] || ""}>{h.estado}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                "Este cliente aún no recibe avisos."
+              )}
+            </div>
           </td>
         </tr>
       )}
@@ -441,23 +727,25 @@ function AceitePanel() {
       {data && (
         <Section
           title="Clientes"
-          subtitle="Último aviso enviado a cada cliente. Haz clic en la flecha para ver su historial. Teléfonos enmascarados."
+          subtitle="Agrega, edita y da de baja clientes, y gestiona sus cambios de aceite. Haz clic en la flecha para ver el detalle."
         >
+          <AgregarCliente onHecho={alGuardar} />
           {data.clientes_detalle?.length ? (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm text-foreground">
                 <thead className="text-xs uppercase tracking-wider text-muted-foreground">
                   <tr>
                     <th className="w-8 px-3 py-2" />
-                    <th className="px-3 py-2">WhatsApp</th>
+                    <th className="px-3 py-2">Cliente</th>
                     <th className="px-3 py-2">Estado</th>
                     <th className="px-3 py-2">Cambios vigentes</th>
+                    <th className="px-3 py-2">Próximo aviso</th>
                     <th className="px-3 py-2">Último aviso</th>
                     <th className="px-3 py-2">Avisos</th>
                   </tr>
                 </thead>
                 {data.clientes_detalle.map((c, i) => (
-                  <ClienteFila key={`${c.whatsapp}-${i}`} cliente={c} />
+                  <ClienteFila key={`${c.whatsapp}-${i}`} cliente={c} onHecho={alGuardar} />
                 ))}
               </table>
             </div>

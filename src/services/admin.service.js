@@ -30,6 +30,34 @@ const adminService = {
     return response.data;
   },
 
+  // Gestión de clientes y cambios de aceite (escribe en las hojas a través de n8n)
+  agregarClienteAceite: async ({ whatsapp, nombre, correo }) => {
+    const response = await api.post('/admin/chatbot/aceite/clientes', { whatsapp, nombre, correo });
+    return response.data;
+  },
+
+  editarClienteAceite: async ({ whatsapp, nombre, correo }) => {
+    const response = await api.patch('/admin/chatbot/aceite/clientes', { whatsapp, nombre, correo });
+    return response.data;
+  },
+
+  // estado: 'ACTIVO' | 'DADO_DE_BAJA'
+  estadoClienteAceite: async ({ whatsapp, estado }) => {
+    const response = await api.patch('/admin/chatbot/aceite/clientes/estado', { whatsapp, estado });
+    return response.data;
+  },
+
+  agregarCambioAceite: async (datos) => {
+    const response = await api.post('/admin/chatbot/aceite/cambios', datos);
+    return response.data;
+  },
+
+  // estado: 'VIGENTE' | 'CERRADO'
+  estadoCambioAceite: async ({ id, estado }) => {
+    const response = await api.patch('/admin/chatbot/aceite/cambios/estado', { id, estado });
+    return response.data;
+  },
+
   // ──────────────────────────────────────────
   // PEDIDOS
   // ──────────────────────────────────────────
