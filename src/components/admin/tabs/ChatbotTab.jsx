@@ -4,9 +4,7 @@ import {
   Sparkles,
   Wallet,
   Droplets,
-  BookOpen,
   Bell,
-  FolderOpen,
   MessageSquare,
   CalendarClock,
   RefreshCw,
@@ -35,12 +33,6 @@ const SUBMODULES = [
     label: "Seguimiento de aceite",
     icon: Droplets,
     descripcion: "Avisos de cambio de aceite: cuándo se envía la notificación y con qué mensaje.",
-  },
-  {
-    id: "conocimiento",
-    label: "Base de conocimiento",
-    icon: BookOpen,
-    descripcion: "Información de los archivos de Drive que el bot usa para responder.",
   },
   {
     id: "estados",
@@ -810,26 +802,10 @@ function AceitePanel() {
   );
 }
 
-function ConocimientoPanel() {
-  return (
-    <Section
-      title="Base de conocimiento"
-      subtitle="Información de Drive preparada para que el bot responda de forma clara y eficiente."
-    >
-      <EmptyState
-        icon={FolderOpen}
-        title="Sin archivos cargados"
-        text="Aquí se listarán los documentos de Drive que alimentan al bot y su estado de sincronización."
-      />
-    </Section>
-  );
-}
-
 const PANELS = {
   modelo: ModeloPanel,
   creditos: CreditosPanel,
   aceite: AceitePanel,
-  conocimiento: ConocimientoPanel,
   estados: EstadosTab,
 };
 
